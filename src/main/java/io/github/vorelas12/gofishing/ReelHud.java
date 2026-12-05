@@ -12,7 +12,6 @@ final class ReelHud extends CustomUIHud {
     private static final String KEY = "Vorelas12.GoFishing.Reel";
     private final HudManager manager;
     private final ReelChallenge challenge;
-    private boolean preparing = true;
 
     ReelHud(PlayerRef ref, HudManager manager, ReelChallenge challenge) {
         super(ref, KEY);
@@ -39,10 +38,6 @@ final class ReelHud extends CustomUIHud {
         if (result == ReelChallenge.Outcome.ACTIVE) {
             var commands = new UICommandBuilder();
             drawTrack(commands);
-            if (preparing && !challenge.preparing(now)) {
-                preparing = false;
-                commands.set("#ReelTitle.Text", Message.translation("server.gofishing.reelTitle"));
-            }
             update(false, commands);
         }
         return result;
@@ -51,7 +46,7 @@ final class ReelHud extends CustomUIHud {
     @Override
     protected void build(UICommandBuilder commands) {
         commands.append("GoFishing/Reel.ui");
-        commands.set("#ReelTitle.Text", Message.translation("server.gofishing.reelReady"));
+        commands.set("#ReelTitle.Text", Message.translation("server.gofishing.reelTitle"));
         commands.set("#ReelHint.Text", Message.translation("server.gofishing.reelHint"));
         drawTrack(commands);
     }

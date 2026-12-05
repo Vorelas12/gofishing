@@ -38,4 +38,3 @@ items.Vorelas12_RodPart_StarterBobber.name = Simple Float
 items.Vorelas12_RodPart_StarterBobber.description = Equip it in the float slot to catch river fish, perch, and carp.
 gofishing.reelTitle = Reel in the fish
 gofishing.reelHint = Hold right-click to pull the fish left. Release to let it swim right.
-gofishing.reelReady = Get ready to reel

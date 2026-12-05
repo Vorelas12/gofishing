@@ -20,7 +20,7 @@ Group {
         Anchor: (Width: 660, Height: 24, Top: 3);
         Background: #344755;
         Group #ReelZone {
-          Anchor: (Left: 242, Top: 3, Width: 176, Height: 18);
+          Anchor: (Left: 270, Top: 3, Width: 120, Height: 18);
           Background: #438d62;
         }
         Group #ReelMarker {

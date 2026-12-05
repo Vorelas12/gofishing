@@ -1,7 +1,7 @@
 {
   "Group": "Vorelas12",
   "Name": "GoFishing",
-  "Version": "0.10.0",
+  "Version": "0.10.1",
   "Description": "Fishing rod and catches for the GridInventory stash",
   "Main": "io.github.vorelas12.gofishing.FishingPlugin",
   "ServerVersion": "=0.7.7",
