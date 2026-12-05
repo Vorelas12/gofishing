@@ -1,45 +1,41 @@
 Group {
   Anchor: (Full: 0);
   HitTestVisible: false;
-
   Group {
-    Anchor: (Left: 0, Right: 0, Bottom: 155, Height: 112);
+    Anchor: (Left: 0, Right: 0, Bottom: 126, Height: 214);
     LayoutMode: Center;
     HitTestVisible: false;
-
     Group {
-      Anchor: (Width: 344, Height: 112);
-      Background: #182332(0.94);
-      Padding: (Horizontal: 22, Top: 8);
-      LayoutMode: Top;
+      Anchor: (Width: 328, Height: 214);
       HitTestVisible: false;
-
+      Background: #182332(0.94);
       Group {
-        Anchor: (Height: 25);
-        Label #ReelTitle {
-          Anchor: (Left: 0, Right: 22, Height: 24);
-          Style: (FontName: "Secondary", FontSize: 16, RenderBold: true, TextColor: #edf4ff);
-        }
-        Label #ReelTime {
-          Anchor: (Right: 0, Width: 20, Height: 24);
-          Style: (FontSize: 16, TextColor: #edf4ff, HorizontalAlignment: End);
-        }
-      }
-      Group {
-        Anchor: (Width: 300, Height: 24, Top: 7);
-        Background: #3b4c5d;
+        Anchor: (Left: 15, Top: 15, Width: 56, Height: 184);
+        Background: #344755;
         Group #ReelZone {
-          Anchor: (Left: 0, Top: 4, Width: 82, Height: 16);
+          Anchor: (Left: 3, Top: 90, Width: 50, Height: 52);
           Background: #438d62;
         }
         Group #ReelMarker {
-          Anchor: (Left: 0, Top: 0, Width: 6, Height: 24);
+          Anchor: (Left: 9, Top: 90, Width: 38, Height: 12);
           Background: #f3edc8;
         }
       }
+      Group {
+        Anchor: (Left: 80, Top: 15, Width: 14, Height: 184);
+        Background: #344755;
+        Group #ReelProgress {
+          Anchor: (Left: 1, Top: 134, Width: 12, Height: 50);
+          Background: #e6bb6d;
+        }
+      }
+      Label #ReelTitle {
+        Anchor: (Left: 110, Top: 25, Right: 12, Height: 35);
+        Style: (FontName: "Secondary", FontSize: 18, RenderBold: true, TextColor: #edf4ff);
+      }
       Label #ReelHint {
-        Anchor: (Height: 34, Top: 6);
-        Style: (FontSize: 13, TextColor: #d3e2e8, Wrap: true);
+        Anchor: (Left: 110, Top: 65, Right: 13, Height: 105);
+        Style: (FontSize: 14, TextColor: #d3e2e8, Wrap: true);
       }
     }
   }

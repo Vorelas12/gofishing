@@ -37,4 +37,4 @@ items.Vorelas12_FishingShell.description = Пустая ракушка. Испо
 items.Vorelas12_RodPart_StarterBobber.name = Простой поплавок
 items.Vorelas12_RodPart_StarterBobber.description = Установи в слот поплавка, чтобы ловить речную рыбу, окуня и карпа.
 gofishing.reelTitle = Вываживание
-gofishing.reelHint = Нажми ПКМ, когда метка войдёт в зелёную зону.
+gofishing.reelHint = Удерживай ПКМ, чтобы поднять зелёную зону. Отпусти, чтобы опустить. Держи метку рыбы в зоне, пока справа не заполнится шкала.

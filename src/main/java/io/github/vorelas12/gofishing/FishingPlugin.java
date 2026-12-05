@@ -1,6 +1,9 @@
 package io.github.vorelas12.gofishing;
 
 import com.hypixel.hytale.component.AddReason;
+import com.hypixel.hytale.component.ComponentAccessor;
+import com.hypixel.hytale.protocol.MouseButtonState;
+import com.hypixel.hytale.protocol.MouseButtonType;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.RemoveReason;
@@ -14,6 +17,7 @@ import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
 import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.entity.entities.player.CameraManager;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.RemovedPlayerFromWorldEvent;
 import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
@@ -178,14 +182,19 @@ public final class FishingPlugin extends JavaPlugin {
 
         long now = System.nanoTime();
         if (cast.reelHud != null) {
-            if (cast.reelHud.expired(now)) {
-                if (casts.remove(uuid, cast)) {
-                    clearCast(cast);
+            var store = cast.entity.getStore();
+            var camera = store.getComponent(cast.entity, CameraManager.getComponentType());
+            boolean lifting = camera != null && camera.getMouseButtonState(MouseButtonType.Right) == MouseButtonState.Pressed;
+            var result = cast.reelHud.advance(now, lifting);
+            if (result == ReelChallenge.Outcome.ACTIVE) {
+                scheduleUpdate(player, cast, 50);
+            } else if (casts.remove(uuid, cast)) {
+                clearCast(cast);
+                if (result == ReelChallenge.Outcome.CAUGHT) {
+                    awardCatch(player, cast, store, cast.hookedItem);
+                } else {
                     SoundUtil.playSoundEvent2dToPlayer(player, SNAP_SOUND, SoundCategory.SFX);
                 }
-            } else {
-                cast.reelHud.advance(now);
-                scheduleUpdate(player, cast, 50);
             }
             return;
         }
@@ -223,13 +232,6 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
         if (cast.reelHud != null) {
-            if (finishReeling(player, cast, commands)) {
-                if (cast.reelHud.hits(now)) {
-                    awardCatch(player, cast, commands, cast.hookedItem);
-                } else {
-                    SoundUtil.playSoundEvent2dToPlayer(player, SNAP_SOUND, SoundCategory.SFX);
-                }
-            }
             return;
         }
         if (!cast.biting || now - cast.expires >= 0) {
@@ -247,7 +249,7 @@ public final class FishingPlugin extends JavaPlugin {
                 return;
             }
             cast.hookedItem = itemId;
-            cast.reelHud = new ReelHud(player, entityPlayer.getHudManager(), new ReelChallenge(now, random.nextInt(72, 147)));
+            cast.reelHud = new ReelHud(player, entityPlayer.getHudManager(), new ReelChallenge(now, random.nextDouble(-0.15, 0.15)));
             cast.reelHud.open();
         } else if (finishReeling(player, cast, commands)) {
             awardCatch(player, cast, commands, itemId);
@@ -267,7 +269,7 @@ public final class FishingPlugin extends JavaPlugin {
         return true;
     }
 
-    private void awardCatch(PlayerRef player, Cast cast, CommandBuffer<EntityStore> commands, String itemId) {
+    private void awardCatch(PlayerRef player, Cast cast, ComponentAccessor<EntityStore> components, String itemId) {
         if (cast.rod.rodFails(itemId, ThreadLocalRandom.current().nextInt(100))) {
             SoundUtil.playSoundEvent2dToPlayer(player, SNAP_SOUND, SoundCategory.SFX);
             return;
@@ -290,7 +292,7 @@ public final class FishingPlugin extends JavaPlugin {
         }
 
         SoundUtil.playSoundEvent2dToPlayer(player, CATCH_SOUND, SoundCategory.UI);
-        var entityPlayer = commands.getComponent(cast.entity, Player.getComponentType());
+        var entityPlayer = components.getComponent(cast.entity, Player.getComponentType());
         if (entityPlayer != null) {
             CatchHud.show(entityPlayer, player, cast.world, loot);
         }

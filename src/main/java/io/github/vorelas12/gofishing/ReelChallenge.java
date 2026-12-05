@@ -1,42 +1,60 @@
 package io.github.vorelas12.gofishing;
 
-import java.util.concurrent.TimeUnit;
-
 final class ReelChallenge {
-    static final int TRACK_WIDTH = 300;
-    static final int ZONE_WIDTH = 82;
-    private static final long DURATION = TimeUnit.SECONDS.toNanos(5);
-    private static final long SWEEP = TimeUnit.MILLISECONDS.toNanos(1350);
+    static final int TRACK_HEIGHT = 184;
+    static final int ZONE_HEIGHT = 52;
+    private static final double ZONE_FRACTION = (double) ZONE_HEIGHT / TRACK_HEIGHT;
+
+    enum Outcome { ACTIVE, CAUGHT, ESCAPED }
 
     private final long started;
-    private final int zoneStart;
+    private final double phase;
+    private long lastStep;
+    private double zone = 0.22;
+    private double velocity;
+    private double progress = 0.28;
+    private double fish = 0.44;
 
-    ReelChallenge(long started, int zoneStart) {
+    ReelChallenge(long started, double phase) {
         this.started = started;
-        this.zoneStart = zoneStart;
+        this.lastStep = started;
+        this.phase = phase;
     }
 
-    int zoneStart() {
-        return zoneStart;
+    Outcome advance(long now, boolean lifting) {
+        double elapsed = (now - started) / 1e9;
+        if (elapsed >= 18) {
+            return Outcome.ESCAPED;
+        }
+        double step = Math.clamp((now - lastStep) / 1e9, 0, 0.12);
+        lastStep = now;
+        double targetVelocity = lifting ? 0.76 : -0.61;
+        velocity += (targetVelocity - velocity) * Math.min(1, step * 9);
+        zone = Math.clamp(zone + velocity * step, 0, 1 - ZONE_FRACTION);
+        if (zone == 0 || zone == 1 - ZONE_FRACTION) {
+            velocity = 0;
+        }
+        double time = Math.max(0, elapsed - 0.6);
+        fish = 0.5 + 0.23 * Math.sin(time * 2.0 + phase) + 0.10 * Math.sin(time * 4.1 + phase / 2);
+        if (elapsed >= 0.6) {
+            boolean covered = fish >= zone && fish <= zone + ZONE_FRACTION;
+            progress = Math.clamp(progress + step * (covered ? 0.36 : -0.21), 0, 1);
+        }
+        if (progress >= 1) {
+            return Outcome.CAUGHT;
+        }
+        return progress <= 0 ? Outcome.ESCAPED : Outcome.ACTIVE;
     }
 
-    boolean expired(long now) {
-        return now - started >= DURATION;
+    int zoneTop() {
+        return TRACK_HEIGHT - ZONE_HEIGHT - (int) Math.round(zone * TRACK_HEIGHT);
     }
 
-    int secondsLeft(long now) {
-        long left = Math.max(0, DURATION - (now - started));
-        long second = TimeUnit.SECONDS.toNanos(1);
-        return (int) ((left + second - 1) / second);
+    int fishTop() {
+        return (int) Math.round((1 - fish) * TRACK_HEIGHT) - 6;
     }
 
-    int marker(long now) {
-        long phase = Math.max(0, now - started) % (2 * SWEEP);
-        long distance = Math.min(phase, 2 * SWEEP - phase);
-        return (int) Math.round((double) distance * TRACK_WIDTH / SWEEP);
-    }
-
-    boolean hits(int marker, long now) {
-        return !expired(now) && marker >= zoneStart && marker <= zoneStart + ZONE_WIDTH;
+    int progressHeight() {
+        return Math.max(1, (int) Math.round(progress * TRACK_HEIGHT));
     }
 }
