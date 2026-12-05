@@ -10,7 +10,8 @@
     "Secondary": {
       "Interactions": [
         "Vorelas12_FishingRodUse"
-      ]
+      ],
+      "RequireNewClick": true
     }
   },
   "Model": "Items/GoFishing/Rod.blockymodel",

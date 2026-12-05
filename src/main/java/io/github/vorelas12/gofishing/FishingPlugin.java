@@ -67,7 +67,7 @@ public final class FishingPlugin extends JavaPlugin {
         getEventRegistry().register(PlayerDisconnectEvent.class, event -> {
             Cast cast = casts.remove(event.getPlayerRef().getUuid());
             if (cast != null) {
-                cast.world.execute(() -> removeBobber(cast));
+                cast.world.execute(() -> clearCast(cast));
             }
         });
         getEventRegistry().registerGlobal(RemovedPlayerFromWorldEvent.class, event -> {
@@ -75,6 +75,11 @@ public final class FishingPlugin extends JavaPlugin {
             var ref = event.getHolder().getComponent(PlayerRef.getComponentType());
             if (player != null && ref != null) {
                 CatchHud.clear(player, ref);
+                ReelHud.clear(ref, player.getHudManager());
+                Cast cast = casts.get(ref.getUuid());
+                if (cast != null && cast.world == event.getWorld() && casts.remove(ref.getUuid(), cast)) {
+                    cast.world.execute(() -> clearCast(cast));
+                }
             }
         });
     }
@@ -83,7 +88,7 @@ public final class FishingPlugin extends JavaPlugin {
     protected void shutdown() {
         casts.forEach((uuid, cast) -> {
             if (casts.remove(uuid, cast)) {
-                cast.world.execute(() -> removeBobber(cast));
+                cast.world.execute(() -> clearCast(cast));
             }
         });
     }
@@ -150,7 +155,7 @@ public final class FishingPlugin extends JavaPlugin {
         var cast = new Cast(world, entity, bobber, target, origin, landing, rod, depth);
         Cast previous = casts.put(uuid, cast);
         if (previous != null) {
-            previous.world.execute(() -> removeBobber(previous));
+            previous.world.execute(() -> clearCast(previous));
         }
         scheduleUpdate(player, cast, 50);
     }
@@ -166,12 +171,24 @@ public final class FishingPlugin extends JavaPlugin {
         }
         if (!canRetrieve(player, cast) || !cast.bobber.isValid()) {
             if (casts.remove(uuid, cast)) {
-                removeBobber(cast);
+                clearCast(cast);
             }
             return;
         }
 
         long now = System.nanoTime();
+        if (cast.reelHud != null) {
+            if (cast.reelHud.expired(now)) {
+                if (casts.remove(uuid, cast)) {
+                    clearCast(cast);
+                    SoundUtil.playSoundEvent2dToPlayer(player, SNAP_SOUND, SoundCategory.SFX);
+                }
+            } else {
+                cast.reelHud.advance(now);
+                scheduleUpdate(player, cast, 50);
+            }
+            return;
+        }
         long elapsed = now - cast.started;
         var transform = cast.bobber.getStore().getComponent(cast.bobber, TransformComponent.getComponentType());
         if (elapsed < FLIGHT_NANOS) {
@@ -200,25 +217,62 @@ public final class FishingPlugin extends JavaPlugin {
     }
 
     private void reelIn(PlayerRef player, Cast cast, CommandBuffer<EntityStore> commands) {
-        UUID uuid = player.getUuid();
-        if (!casts.remove(uuid, cast)) {
+        long now = System.nanoTime();
+        if (!cast.bobber.isValid() || !canRetrieve(player, cast)) {
+            finishReeling(player, cast, commands);
             return;
         }
-        commands.tryRemoveEntity(cast.bobber, RemoveReason.REMOVE);
-        if (!cast.biting || System.nanoTime() - cast.expires >= 0
-                || !cast.bobber.isValid() || !canRetrieve(player, cast)) {
+        if (cast.reelHud != null) {
+            if (finishReeling(player, cast, commands)) {
+                if (cast.reelHud.hits(now)) {
+                    awardCatch(player, cast, commands, cast.hookedItem);
+                } else {
+                    SoundUtil.playSoundEvent2dToPlayer(player, SNAP_SOUND, SoundCategory.SFX);
+                }
+            }
+            return;
+        }
+        if (!cast.biting || now - cast.expires >= 0) {
+            finishReeling(player, cast, commands);
             return;
         }
 
-        var inventory = PluginManager.get().getPlugin(GridInventoryPlugin.class);
         var random = ThreadLocalRandom.current();
         int depth = Math.min(cast.depth, hookDepth(cast.world, cast.target, cast.rod));
         String itemId = cast.rod.lootAtRoll(depth, random.nextInt(100));
-        if (cast.rod.rodFails(itemId, random.nextInt(100))) {
+        if (cast.rod.requiresReelChallenge(itemId)) {
+            var entityPlayer = commands.getComponent(cast.entity, Player.getComponentType());
+            if (entityPlayer == null) {
+                finishReeling(player, cast, commands);
+                return;
+            }
+            cast.hookedItem = itemId;
+            cast.reelHud = new ReelHud(player, entityPlayer.getHudManager(), new ReelChallenge(now, random.nextInt(72, 147)));
+            cast.reelHud.open();
+        } else if (finishReeling(player, cast, commands)) {
+            awardCatch(player, cast, commands, itemId);
+        }
+    }
+
+    private boolean finishReeling(PlayerRef player, Cast cast, CommandBuffer<EntityStore> commands) {
+        if (!casts.remove(player.getUuid(), cast)) {
+            return false;
+        }
+        if (cast.bobber.isValid()) {
+            commands.tryRemoveEntity(cast.bobber, RemoveReason.REMOVE);
+        }
+        if (cast.reelHud != null) {
+            cast.reelHud.close();
+        }
+        return true;
+    }
+
+    private void awardCatch(PlayerRef player, Cast cast, CommandBuffer<EntityStore> commands, String itemId) {
+        if (cast.rod.rodFails(itemId, ThreadLocalRandom.current().nextInt(100))) {
             SoundUtil.playSoundEvent2dToPlayer(player, SNAP_SOUND, SoundCategory.SFX);
             return;
         }
-
+        var inventory = PluginManager.get().getPlugin(GridInventoryPlugin.class);
         var loot = Item.getAssetMap().getAsset(itemId);
         if (inventory == null || !inventory.isEnabled() || loot == null) {
             getLogger().atWarning().log("Could not award %s: GridInventory or item asset unavailable", itemId);
@@ -231,7 +285,7 @@ public final class FishingPlugin extends JavaPlugin {
                 inventory.grantItem(cast.entity, cast.entity.getStore(), player, itemId);
             }
         } catch (IOException error) {
-            getLogger().atWarning().withCause(error).log("Could not save catch for %s", uuid);
+            getLogger().atWarning().withCause(error).log("Could not save catch for %s", player.getUuid());
             return;
         }
 
@@ -239,6 +293,13 @@ public final class FishingPlugin extends JavaPlugin {
         var entityPlayer = commands.getComponent(cast.entity, Player.getComponentType());
         if (entityPlayer != null) {
             CatchHud.show(entityPlayer, player, cast.world, loot);
+        }
+    }
+
+    private static void clearCast(Cast cast) {
+        removeBobber(cast);
+        if (cast.reelHud != null) {
+            cast.reelHud.close();
         }
     }
 
@@ -317,6 +378,8 @@ public final class FishingPlugin extends JavaPlugin {
         private final long biteAt;
         private long expires;
         private boolean biting;
+        private String hookedItem;
+        private ReelHud reelHud;
 
         private Cast(World world, Ref<EntityStore> entity, Ref<EntityStore> bobber, Vector3i target,
                      Vector3d origin, Vector3d landing, RodSetup rod, int depth) {

@@ -59,6 +59,10 @@ record RodSetup(boolean reinforced, int maxDepth, FloatType floatType) {
         };
     }
 
+    boolean requiresReelChallenge(String itemId) {
+        return floatType == FloatType.SALVAGE && isFish(itemId);
+    }
+
     boolean rodFails(String itemId, int roll) {
         if (!isFish(itemId)) {
             return false;
