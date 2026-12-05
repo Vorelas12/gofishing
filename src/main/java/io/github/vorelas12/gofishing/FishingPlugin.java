@@ -46,6 +46,7 @@ public final class FishingPlugin extends JavaPlugin {
     private static final String BITE_SOUND = "SFX_Vorelas12_Fishing_Bite";
     private static final String SNAP_SOUND = "SFX_Vorelas12_Fishing_Snap";
     private static final String CATCH_SOUND = "SFX_Vorelas12_Fishing_Catch";
+    private static final String HOOK_MODEL = "Vorelas12_FishingHook";
     private static final String BOBBER_MODEL = "Vorelas12_FishingBobber";
     private static final long FLIGHT_NANOS = TimeUnit.MILLISECONDS.toNanos(400);
     private static final int CAST_RANGE = 12;
@@ -61,6 +62,8 @@ public final class FishingPlugin extends JavaPlugin {
     @Override
     protected void setup() {
         getCodecRegistry(Interaction.CODEC).register("Vorelas12_Fish", RodInteraction.class, RodInteraction.CODEC);
+        getCodecRegistry(Interaction.CODEC).register(
+                "Vorelas12_OpenFishingWorkshop", WorkshopInteraction.class, WorkshopInteraction.CODEC);
         getEventRegistry().register(PlayerDisconnectEvent.class, event -> {
             Cast cast = casts.remove(event.getPlayerRef().getUuid());
             if (cast != null) {
@@ -125,9 +128,14 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
 
-        var model = ModelAsset.getAssetMap().getAsset(BOBBER_MODEL);
+        String modelId = switch (rod.floatType()) {
+            case NONE -> HOOK_MODEL;
+            case SURFACE -> "Vorelas12_StarterFloat";
+            default -> BOBBER_MODEL;
+        };
+        var model = ModelAsset.getAssetMap().getAsset(modelId);
         if (model == null) {
-            getLogger().atWarning().log("Missing model: %s", BOBBER_MODEL);
+            getLogger().atWarning().log("Missing model: %s", modelId);
             return;
         }
 
@@ -217,10 +225,10 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
         try {
-            if (RodSetup.IRON.equals(itemId)) {
-                inventory.grantItem(cast.entity, cast.entity.getStore(), player, itemId);
-            } else {
+            if (RodSetup.isFish(itemId)) {
                 inventory.grantCatch(cast.entity, cast.entity.getStore(), player, itemId);
+            } else {
+                inventory.grantItem(cast.entity, cast.entity.getStore(), player, itemId);
             }
         } catch (IOException error) {
             getLogger().atWarning().withCause(error).log("Could not save catch for %s", uuid);

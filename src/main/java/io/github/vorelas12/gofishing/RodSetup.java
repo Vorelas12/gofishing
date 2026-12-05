@@ -1,6 +1,7 @@
 package io.github.vorelas12.gofishing;
 
 import io.github.vorelas12.gridinventory.RodPart;
+import io.github.vorelas12.gridinventory.FishingWorkshop;
 import java.util.Set;
 import java.util.function.IntPredicate;
 
@@ -12,14 +13,16 @@ record RodSetup(boolean reinforced, int maxDepth, FloatType floatType) {
     private static final String PERCH = "Vorelas12_Fish_Perch";
     private static final String CARP = "Vorelas12_Fish_Carp";
 
-    enum FloatType { SURFACE, DEEP, SALVAGE }
+    enum FloatType { NONE, SURFACE, DEEP, SALVAGE }
 
     static RodSetup from(Set<RodPart> parts) {
-        FloatType floatType = FloatType.SURFACE;
+        FloatType floatType = FloatType.NONE;
         if (parts.contains(RodPart.SALVAGE_BOBBER)) {
             floatType = FloatType.SALVAGE;
         } else if (parts.contains(RodPart.BOBBER)) {
             floatType = FloatType.DEEP;
+        } else if (parts.contains(RodPart.STARTER_BOBBER)) {
+            floatType = FloatType.SURFACE;
         }
         return new RodSetup(parts.contains(RodPart.BODY), parts.contains(RodPart.LINE) ? 5 : 1, floatType);
     }
@@ -34,6 +37,7 @@ record RodSetup(boolean reinforced, int maxDepth, FloatType floatType) {
 
     String lootAtRoll(int depth, int roll) {
         return switch (floatType) {
+            case NONE -> roll < 55 ? FishingWorkshop.PEBBLE : FishingWorkshop.SHELL;
             case SURFACE -> roll < 45 ? RIVER_FISH : roll < 75 ? PERCH : CARP;
             case DEEP -> deepLoot(depth, roll);
             case SALVAGE -> roll < 50 ? IRON : roll < 80 ? PERCH : RIVER_FISH;
@@ -48,8 +52,15 @@ record RodSetup(boolean reinforced, int maxDepth, FloatType floatType) {
         return roll < 55 ? PERCH : CARP;
     }
 
+    static boolean isFish(String itemId) {
+        return switch (itemId) {
+            case RIVER_FISH, PERCH, CARP, PIKE, EEL -> true;
+            default -> false;
+        };
+    }
+
     boolean rodFails(String itemId, int roll) {
-        if (IRON.equals(itemId)) {
+        if (!isFish(itemId)) {
             return false;
         }
         boolean heavy = CARP.equals(itemId) || PIKE.equals(itemId) || EEL.equals(itemId);

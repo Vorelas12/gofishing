@@ -1,0 +1,10 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.Vorelas12_FishingShell.name",
+    "Description": "server.items.Vorelas12_FishingShell.description"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_Shell.png",
+  "Model": "Items/GoFishing/Shell.blockymodel",
+  "Texture": "Items/GoFishing/Shell.png",
+  "MaxStack": 1
+}

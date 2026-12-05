@@ -1,0 +1,10 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.Vorelas12_FishingPebble.name",
+    "Description": "server.items.Vorelas12_FishingPebble.description"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_Pebble.png",
+  "Model": "Items/GoFishing/Pebble.blockymodel",
+  "Texture": "Items/GoFishing/Pebble.png",
+  "MaxStack": 1
+}

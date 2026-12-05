@@ -1,0 +1,55 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.Bench_Vorelas12_FishingTable.name",
+    "Description": "server.items.Bench_Vorelas12_FishingTable.description"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_FishingTable.png",
+  "Model": "Items/GoFishing/FishingTable.blockymodel",
+  "Texture": "Items/GoFishing/FishingTable.png",
+  "MaxStack": 1,
+  "Recipe": {
+    "Input": [
+      {
+        "Quantity": 4,
+        "ResourceTypeId": "Wood_Trunk"
+      },
+      {
+        "Quantity": 3,
+        "ResourceTypeId": "Rock"
+      }
+    ],
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Fieldcraft",
+        "Categories": [
+          "Tools"
+        ]
+      }
+    ]
+  },
+  "BlockType": {
+    "Material": "Solid",
+    "DrawType": "Model",
+    "Opacity": "Transparent",
+    "CustomModel": "Items/GoFishing/FishingTable.blockymodel",
+    "CustomModelTexture": [
+      {
+        "Texture": "Items/GoFishing/FishingTable.png",
+        "Weight": 1
+      }
+    ],
+    "Gathering": {
+      "Breaking": {
+        "GatherType": "Benches"
+      }
+    },
+    "Interactions": {
+      "Use": {
+        "Interactions": [
+          "Vorelas12_FishingWorkshopUse"
+        ]
+      }
+    }
+  }
+}

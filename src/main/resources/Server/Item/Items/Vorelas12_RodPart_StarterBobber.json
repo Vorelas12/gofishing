@@ -1,0 +1,10 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.Vorelas12_RodPart_StarterBobber.name",
+    "Description": "server.items.Vorelas12_RodPart_StarterBobber.description"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_StarterFloat.png",
+  "Model": "Items/GoFishing/StarterFloat.blockymodel",
+  "Texture": "Items/GoFishing/StarterFloat.png",
+  "MaxStack": 1
+}

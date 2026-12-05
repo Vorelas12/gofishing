@@ -14,5 +14,26 @@
     }
   },
   "Model": "Items/GoFishing/Rod.blockymodel",
-  "Texture": "Items/GoFishing/Rod.png"
+  "Texture": "Items/GoFishing/Rod.png",
+  "Recipe": {
+    "Input": [
+      {
+        "Quantity": 2,
+        "ItemId": "Ingredient_Stick"
+      },
+      {
+        "Quantity": 1,
+        "ResourceTypeId": "Wood_Trunk"
+      }
+    ],
+    "BenchRequirement": [
+      {
+        "Type": "Crafting",
+        "Id": "Fieldcraft",
+        "Categories": [
+          "Tools"
+        ]
+      }
+    ]
+  }
 }
