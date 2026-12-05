@@ -4,7 +4,7 @@ GoFishing добавляет удочку и сохраняет улов в те
 
 ## Установка
 
-1. Скачайте [GoFishing 0.11.1](https://github.com/Vorelas12/gofishing/raw/refs/heads/main/downloads/gofishing-0.11.1%2Bhytale-0.7.7.jar) и [GridInventory 0.6.0 для Hytale 0.7.7](https://github.com/Vorelas12/fishinv/raw/refs/heads/gofishing-integration/downloads/grid-inventory-0.6.0%2Bhytale-0.7.7.jar). Для скачивания GridInventory войдите в GitHub под аккаунтом с доступом к репозиторию `fishinv`.
+1. Скачайте [GoFishing 0.11.2](https://github.com/Vorelas12/gofishing/raw/refs/heads/main/downloads/gofishing-0.11.2%2Bhytale-0.7.7.jar) и [GridInventory 0.6.0 для Hytale 0.7.7](https://github.com/Vorelas12/fishinv/raw/refs/heads/gofishing-integration/downloads/grid-inventory-0.6.0%2Bhytale-0.7.7.jar). Для скачивания GridInventory войдите в GitHub под аккаунтом с доступом к репозиторию `fishinv`.
 2. Закройте игру. Уберите прежние JAR GridInventory из `UserData/Mods` и папки `UserData/Saves/<название мира>/mods`, если они там есть. Папку данных инвентаря `Vorelas12_GridInventory` оставьте на месте.
 3. Установите оба новых JAR в `UserData/Mods` и включите их в настройках мира. На выделенном сервере используйте его папку `mods/`.
 4. В творческом режиме можно выдать удочку командой `/give Tool_Vorelas12_FishingRod`. Для команды нужны права на выдачу предметов.
