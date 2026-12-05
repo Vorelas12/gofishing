@@ -1,0 +1,16 @@
+{
+  "Model": "Items/GoFishing/Bobber.blockymodel",
+  "Texture": "Items/GoFishing/Bobber.png",
+  "HitBox": {
+    "Min": {
+      "X": -0.11,
+      "Y": -0.1,
+      "Z": -0.11
+    },
+    "Max": {
+      "X": 0.11,
+      "Y": 0.18,
+      "Z": 0.11
+    }
+  }
+}

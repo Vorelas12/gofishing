@@ -1,0 +1,9 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.Vorelas12_Fish_Eel.name"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_Eel.png",
+  "MaxStack": 1,
+  "Model": "Items/GoFishing/Eel.blockymodel",
+  "Texture": "Items/GoFishing/Eel.png"
+}

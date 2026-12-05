@@ -1,0 +1,9 @@
+{
+  "TranslationProperties": {
+    "Name": "server.items.Vorelas12_Fish_Perch.name"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_Perch.png",
+  "MaxStack": 1,
+  "Model": "Items/GoFishing/Perch.blockymodel",
+  "Texture": "Items/GoFishing/Perch.png"
+}
