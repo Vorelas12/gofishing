@@ -4,28 +4,28 @@
     "Cast": {
       "Speed": 1.0,
       "Looping": false,
-      "BlendingDuration": 0.1,
+      "BlendingDuration": 0.16,
       "ThirdPerson": "Characters/Animations/Items/GoFishing/Cast.blockyanim",
       "FirstPerson": "Characters/Animations/Items/GoFishing/Cast_FPS.blockyanim"
     },
     "Bite": {
       "Speed": 1.0,
       "Looping": false,
-      "BlendingDuration": 0.1,
+      "BlendingDuration": 0.12,
       "ThirdPerson": "Characters/Animations/Items/GoFishing/Bite.blockyanim",
       "FirstPerson": "Characters/Animations/Items/GoFishing/Bite_FPS.blockyanim"
     },
     "Reel": {
       "Speed": 1.0,
       "Looping": true,
-      "BlendingDuration": 0.1,
+      "BlendingDuration": 0.22,
       "ThirdPerson": "Characters/Animations/Items/GoFishing/Reel.blockyanim",
       "FirstPerson": "Characters/Animations/Items/GoFishing/Reel_FPS.blockyanim"
     },
     "Catch": {
       "Speed": 1.0,
       "Looping": false,
-      "BlendingDuration": 0.1,
+      "BlendingDuration": 0.18,
       "ThirdPerson": "Characters/Animations/Items/GoFishing/Catch.blockyanim",
       "FirstPerson": "Characters/Animations/Items/GoFishing/Catch_FPS.blockyanim"
     }

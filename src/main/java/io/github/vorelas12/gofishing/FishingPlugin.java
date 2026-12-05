@@ -1,5 +1,8 @@
 package io.github.vorelas12.gofishing;
 
+import com.hypixel.hytale.builtin.beam.AttachedBeam;
+import com.hypixel.hytale.builtin.beam.BeamComponent;
+import com.hypixel.hytale.builtin.beam.asset.Beam;
 import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.ComponentAccessor;
 import com.hypixel.hytale.component.CommandBuffer;
@@ -36,6 +39,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.TargetUtil;
 import io.github.vorelas12.gridinventory.GridInventoryPlugin;
 import org.joml.Vector3d;
+import org.joml.Vector3f;
 import org.joml.Vector3i;
 
 import java.io.IOException;
@@ -53,9 +57,13 @@ public final class FishingPlugin extends JavaPlugin {
     private static final String CATCH_SOUND = "SFX_Vorelas12_Fishing_Catch";
     private static final String HOOK_MODEL = "Vorelas12_FishingHook";
     private static final String BOBBER_MODEL = "Vorelas12_FishingBobber";
-    // Release on frame 13 of the cast animation at 60 frames per second.
-    private static final long CAST_RELEASE_MILLIS = 217;
-    private static final long FLIGHT_NANOS = TimeUnit.MILLISECONDS.toNanos(400);
+    private static final String LINE_BEAM = "Vorelas12_FishingLine";
+    private static final float LINE_WIDTH = 0.045f;
+    // The tip eye sits 68 model pixels above the right-hand attachment.
+    private static final Vector3f ROD_TIP_OFFSET = new Vector3f(0, 68f / 32, -1f / 32);
+    // The forward sweep releases the line on frame 28 at 60 frames per second.
+    private static final long CAST_RELEASE_MILLIS = 467;
+    private static final long FLIGHT_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
     private static final long MOTION_UPDATE_MILLIS = 16;
     private static final int CAST_RANGE = 12;
     private static final int RETRIEVE_RANGE = 14;
@@ -153,9 +161,8 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
 
-        var origin = new Vector3d(eye).fma(0.65, direction).add(-direction.z * 0.3, -0.3, direction.x * 0.3);
         int depth = hookDepth(world, target, rod);
-        var cast = new Cast(world, entity, Model.createUnitScaleModel(model), target, origin, landing, rod, depth);
+        var cast = new Cast(world, entity, Model.createUnitScaleModel(model), target, landing, rod, depth);
         Cast previous = casts.put(uuid, cast);
         if (previous != null) {
             previous.world.execute(() -> clearCast(previous));
@@ -181,17 +188,23 @@ public final class FishingPlugin extends JavaPlugin {
         }
 
         long now = System.nanoTime();
+        var store = cast.entity.getStore();
+        boolean holdingRod = isHoldingRod(cast.entity, store);
         if (cast.bobber == null) {
+            if (!holdingRod) {
+                casts.remove(uuid, cast);
+                return;
+            }
             releaseBobber(cast, now);
             scheduleUpdate(player, cast, MOTION_UPDATE_MILLIS);
             return;
         }
+        updateLine(cast, holdingRod);
         if (cast.reelHud != null) {
-            var store = cast.entity.getStore();
             boolean pulling = now - cast.pullUntil < 0;
             var result = cast.reelHud.advance(now, pulling);
             if (result == ReelChallenge.Outcome.ACTIVE) {
-                updateReelAnimation(cast, pulling && isHoldingRod(cast.entity, store), store);
+                updateReelAnimation(cast, pulling && holdingRod, store);
                 scheduleUpdate(player, cast, MOTION_UPDATE_MILLIS);
             } else if (casts.remove(uuid, cast)) {
                 clearCast(cast);
@@ -207,8 +220,9 @@ public final class FishingPlugin extends JavaPlugin {
         var transform = cast.bobber.getStore().getComponent(cast.bobber, TransformComponent.getComponentType());
         if (elapsed < FLIGHT_NANOS) {
             double progress = (double) elapsed / FLIGHT_NANOS;
+            double arc = 4 * cast.flightHeight * progress * (1 - progress);
             transform.setPosition(new Vector3d(cast.origin).lerp(cast.landing, progress)
-                    .add(0, 0.85 * Math.sin(Math.PI * progress), 0));
+                    .add(0, arc, 0));
             scheduleUpdate(player, cast, MOTION_UPDATE_MILLIS);
             return;
         }
@@ -221,30 +235,67 @@ public final class FishingPlugin extends JavaPlugin {
         }
         if (!cast.biting && now - cast.biteAt >= 0) {
             cast.biting = true;
+            cast.biteStartedAt = now;
             cast.expires = now + TimeUnit.SECONDS.toNanos(3);
-            var store = cast.entity.getStore();
-            if (isHoldingRod(cast.entity, store)) {
+            if (holdingRod) {
                 playRodAnimation(cast.entity, "Bite", store);
             }
             SoundUtil.playSoundEvent2dToPlayer(player, BITE_SOUND, SoundCategory.SFX);
         }
-        double wave = Math.sin(elapsed / (cast.biting ? 85_000_000.0 : 210_000_000.0));
-        double height = cast.biting ? -0.10 + 0.10 * wave : 0.035 * wave;
+        long afloat = elapsed - FLIGHT_NANOS;
+        double height = 0.035 * Math.sin(afloat / 210_000_000.0);
+        if (cast.biting) {
+            // Ease into the first dip from the normal surface position.
+            double dip = Math.sin((now - cast.biteStartedAt) / 170_000_000.0);
+            height -= 0.16 * dip * dip;
+        }
         transform.setPosition(new Vector3d(cast.landing).add(0, height, 0));
         scheduleUpdate(player, cast, 100);
     }
 
     private static void releaseBobber(Cast cast, long now) {
         var store = cast.entity.getStore();
+        var eye = TargetUtil.getLook(cast.entity, store).getPosition();
+        var aim = new Vector3d(cast.landing).sub(eye);
+        double distance = Math.hypot(aim.x, aim.z);
+        double forward = Math.min(1.75, distance * 0.65);
+        double facingX = distance > 0 ? aim.x / distance : 0;
+        double facingZ = distance > 0 ? aim.z / distance : 0;
+        cast.origin.set(eye).add(facingX * forward - facingZ * 0.35, -0.22,
+                facingZ * forward + facingX * 0.35);
+        cast.flightHeight = Math.clamp(distance * 0.10, 0.45, 1.25);
+
         var holder = EntityStore.REGISTRY.newHolder();
         holder.ensureComponent(EntityStore.REGISTRY.getNonSerializedComponentType());
         holder.addComponent(NetworkId.getComponentType(), new NetworkId(store.getExternalData().takeNextNetworkId()));
         holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(cast.origin, new Rotation3f()));
         holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(cast.bobberModel));
+        int beamIndex = Beam.getAssetMap().getIndex(LINE_BEAM);
+        if (beamIndex >= 0) {
+            float tieHeight = (cast.rod.floatType() == RodSetup.FloatType.NONE ? 4f : 6f) / 32;
+            cast.line = AttachedBeam.toEntity(beamIndex, LINE_WIDTH, null, new Vector3f(0, tieHeight, 0),
+                    cast.entity, "R-Attachment", ROD_TIP_OFFSET);
+            holder.addComponent(BeamComponent.getComponentType(), new BeamComponent(cast.line));
+        }
         cast.bobber = store.addEntity(holder, AddReason.SPAWN);
         cast.releasedAt = now;
         cast.biteAt = now + FLIGHT_NANOS + TimeUnit.MILLISECONDS.toNanos(
                 ThreadLocalRandom.current().nextLong(2500, 5501));
+    }
+
+    private static void updateLine(Cast cast, boolean visible) {
+        if (cast.line == null) {
+            return;
+        }
+        var beams = cast.bobber.getStore().getComponent(cast.bobber, BeamComponent.getComponentType());
+        if (beams == null) {
+            return;
+        }
+        if (visible && beams.isEmpty()) {
+            beams.add(cast.line);
+        } else if (!visible) {
+            beams.clear();
+        }
     }
 
     void updateReelHold(InteractionContext context, boolean held) {
@@ -439,13 +490,16 @@ public final class FishingPlugin extends JavaPlugin {
         private final Ref<EntityStore> entity;
         private final Model bobberModel;
         private final Vector3i target;
-        private final Vector3d origin;
+        private final Vector3d origin = new Vector3d();
         private final Vector3d landing;
         private final RodSetup rod;
         private final int depth;
         private Ref<EntityStore> bobber;
+        private AttachedBeam line;
+        private double flightHeight;
         private long releasedAt;
         private long biteAt;
+        private long biteStartedAt;
         private long expires;
         private boolean biting;
         private String hookedItem;
@@ -454,12 +508,11 @@ public final class FishingPlugin extends JavaPlugin {
         private long pullUntil = System.nanoTime();
 
         private Cast(World world, Ref<EntityStore> entity, Model bobberModel, Vector3i target,
-                     Vector3d origin, Vector3d landing, RodSetup rod, int depth) {
+                     Vector3d landing, RodSetup rod, int depth) {
             this.world = world;
             this.entity = entity;
             this.bobberModel = bobberModel;
             this.target = target;
-            this.origin = origin;
             this.landing = landing;
             this.rod = rod;
             this.depth = depth;
