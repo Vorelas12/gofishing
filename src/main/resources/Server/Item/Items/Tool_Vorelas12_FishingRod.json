@@ -1,0 +1,18 @@
+{
+  "Parent": "Ingredient_Bar_Iron",
+  "TranslationProperties": {
+    "Name": "server.items.Tool_Vorelas12_FishingRod.name",
+    "Description": "server.items.Tool_Vorelas12_FishingRod.description"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_Rod.png",
+  "MaxStack": 1,
+  "Interactions": {
+    "Secondary": {
+      "Interactions": [
+        "Vorelas12_FishingRodUse"
+      ]
+    }
+  },
+  "Model": "Items/GoFishing/Rod.blockymodel",
+  "Texture": "Items/GoFishing/Rod.png"
+}

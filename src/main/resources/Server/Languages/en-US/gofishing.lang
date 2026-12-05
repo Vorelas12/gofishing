@@ -1,0 +1,11 @@
+items.Tool_Vorelas12_FishingRod.name = Fishing Rod
+items.Tool_Vorelas12_FishingRod.description = Aim at water and right-click. Right-click again when a fish bites.
+items.Vorelas12_CaughtFish.name = River Fish
+gofishing.aimAtWater = Aim the rod at open water.
+gofishing.cast = Line cast. Wait for a bite.
+gofishing.bite = A fish is biting! Right-click to reel it in.
+gofishing.tooEarly = Too early. Cast the line again.
+gofishing.escaped = The fish got away.
+gofishing.lostLine = The line snapped. Move closer to the water and cast again.
+gofishing.storageError = Could not save the catch to the grid inventory.
+gofishing.caught = Catch added to the grid inventory: {fish}

@@ -1,0 +1,11 @@
+items.Tool_Vorelas12_FishingRod.name = Удочка
+items.Tool_Vorelas12_FishingRod.description = Наведи удочку на воду и нажми ПКМ. После поклёвки нажми ПКМ ещё раз.
+items.Vorelas12_CaughtFish.name = Речная рыба
+gofishing.aimAtWater = Наведи удочку на открытую воду.
+gofishing.cast = Удочка заброшена. Жди поклёвки.
+gofishing.bite = Клюёт! Нажми ПКМ, чтобы подсечь.
+gofishing.tooEarly = Слишком рано. Забрось удочку снова.
+gofishing.escaped = Рыба сорвалась.
+gofishing.lostLine = Леска оборвалась. Подойди ближе к воде и забрось снова.
+gofishing.storageError = Не удалось сохранить улов в тетрис-инвентарь.
+gofishing.caught = Улов в тетрис-инвентаре: {fish}
