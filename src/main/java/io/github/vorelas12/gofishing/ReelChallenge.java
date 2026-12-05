@@ -4,6 +4,8 @@ final class ReelChallenge {
     static final int TRACK_WIDTH = 660;
     static final int ZONE_WIDTH = 120;
     static final int ZONE_LEFT = (TRACK_WIDTH - ZONE_WIDTH) / 2;
+    // Match the previous velocity response over a 50 ms interval at any update rate.
+    private static final double VELOCITY_RESPONSE = -Math.log(0.55) / 0.05;
     private static final double ZONE_HALF = (double) ZONE_WIDTH / (2 * TRACK_WIDTH);
 
     enum Outcome { ACTIVE, CAUGHT, ESCAPED }
@@ -30,7 +32,8 @@ final class ReelChallenge {
         lastStep = now;
         double swimming = 0.32 + 0.14 * Math.sin(elapsed * 3.2 + phase) + 0.07 * Math.sin(elapsed * 6.1);
         double targetVelocity = swimming - (pulling ? 0.66 : 0);
-        velocity += (targetVelocity - velocity) * Math.min(1, step * 9);
+        double response = -Math.expm1(-VELOCITY_RESPONSE * step);
+        velocity += (targetVelocity - velocity) * response;
         fish = Math.clamp(fish + velocity * step, 0.015, 0.985);
         boolean covered = Math.abs(fish - 0.5) <= ZONE_HALF;
         progress = Math.clamp(progress + step * (covered ? 0.22 : -0.24), 0, 1);

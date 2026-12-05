@@ -50,6 +50,7 @@ public final class FishingPlugin extends JavaPlugin {
     private static final String HOOK_MODEL = "Vorelas12_FishingHook";
     private static final String BOBBER_MODEL = "Vorelas12_FishingBobber";
     private static final long FLIGHT_NANOS = TimeUnit.MILLISECONDS.toNanos(400);
+    private static final long REEL_UPDATE_MILLIS = 16;
     private static final int CAST_RANGE = 12;
     private static final int RETRIEVE_RANGE = 14;
     private static final Set<String> WATER_IDS = Set.of("Water", "Water_Source", "Water_Finite");
@@ -183,7 +184,7 @@ public final class FishingPlugin extends JavaPlugin {
             var store = cast.entity.getStore();
             var result = cast.reelHud.advance(now, now - cast.pullUntil < 0);
             if (result == ReelChallenge.Outcome.ACTIVE) {
-                scheduleUpdate(player, cast, 50);
+                scheduleUpdate(player, cast, REEL_UPDATE_MILLIS);
             } else if (casts.remove(uuid, cast)) {
                 clearCast(cast);
                 if (result == ReelChallenge.Outcome.CAUGHT) {
