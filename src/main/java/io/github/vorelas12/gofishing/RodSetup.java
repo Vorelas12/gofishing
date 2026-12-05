@@ -2,28 +2,58 @@ package io.github.vorelas12.gofishing;
 
 import io.github.vorelas12.gridinventory.RodPart;
 import java.util.Set;
+import java.util.function.IntPredicate;
 
-record RodSetup(int castRange, int retrieveRange, int biteWindowSeconds, boolean bait, boolean luck) {
+record RodSetup(boolean reinforced, int maxDepth, FloatType floatType) {
+    static final String IRON = "Ingredient_Bar_Iron";
+    static final String PIKE = "Vorelas12_Fish_Pike";
+    static final String EEL = "Vorelas12_Fish_Eel";
+    private static final String RIVER_FISH = "Vorelas12_CaughtFish";
+    private static final String PERCH = "Vorelas12_Fish_Perch";
+    private static final String CARP = "Vorelas12_Fish_Carp";
+
+    enum FloatType { SURFACE, DEEP, SALVAGE }
+
     static RodSetup from(Set<RodPart> parts) {
-        int rangeBonus = parts.contains(RodPart.BODY) ? 6 : 0;
-        return new RodSetup(12 + rangeBonus, 14 + rangeBonus + (parts.contains(RodPart.LINE) ? 5 : 0),
-                parts.contains(RodPart.BOBBER) ? 5 : 3, parts.contains(RodPart.BAIT), parts.contains(RodPart.RUNE));
+        FloatType floatType = FloatType.SURFACE;
+        if (parts.contains(RodPart.SALVAGE_BOBBER)) {
+            floatType = FloatType.SALVAGE;
+        } else if (parts.contains(RodPart.BOBBER)) {
+            floatType = FloatType.DEEP;
+        }
+        return new RodSetup(parts.contains(RodPart.BODY), parts.contains(RodPart.LINE) ? 5 : 1, floatType);
     }
 
-    long biteDelay(long milliseconds) {
-        return bait ? milliseconds * 3 / 4 : milliseconds;
+    int waterDepth(IntPredicate containsWater) {
+        int depth = 1;
+        while (depth < maxDepth && containsWater.test(depth)) {
+            depth++;
+        }
+        return depth;
     }
 
-    String fishAtRoll(int roll) {
-        if (roll < (luck ? 24 : 32)) {
-            return "Vorelas12_CaughtFish";
+    String lootAtRoll(int depth, int roll) {
+        return switch (floatType) {
+            case SURFACE -> roll < 45 ? RIVER_FISH : roll < 75 ? PERCH : CARP;
+            case DEEP -> deepLoot(depth, roll);
+            case SALVAGE -> roll < 50 ? IRON : roll < 80 ? PERCH : RIVER_FISH;
+        };
+    }
+
+    private static String deepLoot(int depth, int roll) {
+        int rareChance = (depth - 1) * 11;
+        if (roll < rareChance) {
+            return roll < (rareChance * 2 + 2) / 3 ? PIKE : EEL;
         }
-        if (roll < (luck ? 44 : 58)) {
-            return "Vorelas12_Fish_Perch";
+        return roll < 55 ? PERCH : CARP;
+    }
+
+    boolean rodFails(String itemId, int roll) {
+        if (IRON.equals(itemId)) {
+            return false;
         }
-        if (roll < (luck ? 60 : 76)) {
-            return "Vorelas12_Fish_Carp";
-        }
-        return roll < (luck ? 84 : 90) ? "Vorelas12_Fish_Pike" : "Vorelas12_Fish_Eel";
+        boolean heavy = CARP.equals(itemId) || PIKE.equals(itemId) || EEL.equals(itemId);
+        int chance = reinforced ? (heavy ? 12 : 5) : (heavy ? 32 : 18);
+        return roll < chance;
     }
 }
