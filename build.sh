@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-grid_jar=${GRID_INVENTORY_JAR:?Set GRID_INVENTORY_JAR to the GridInventory 0.4.0 JAR for Hytale 0.7.7}
+grid_jar=${GRID_INVENTORY_JAR:?Set GRID_INVENTORY_JAR to the GridInventory 0.5.0 JAR for Hytale 0.7.7}
 server_jar=${HYTALE_SERVER_JAR:-build/HytaleServer-0.7.7.jar}
 java_tools=""
 if [[ -n ${JAVA_HOME:-} ]]; then

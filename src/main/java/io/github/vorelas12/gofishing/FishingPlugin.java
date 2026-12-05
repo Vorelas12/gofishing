@@ -220,7 +220,7 @@ public final class FishingPlugin extends JavaPlugin {
             if (RodSetup.IRON.equals(itemId)) {
                 inventory.grantItem(cast.entity, cast.entity.getStore(), player, itemId);
             } else {
-                inventory.grantCatchWithPart(cast.entity, cast.entity.getStore(), player, itemId);
+                inventory.grantCatch(cast.entity, cast.entity.getStore(), player, itemId);
             }
         } catch (IOException error) {
             getLogger().atWarning().withCause(error).log("Could not save catch for %s", uuid);
