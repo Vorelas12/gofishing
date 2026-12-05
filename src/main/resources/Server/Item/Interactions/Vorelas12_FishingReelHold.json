@@ -1,0 +1,6 @@
+{
+  "Type": "Vorelas12_ReelHold",
+  "AllowIndefiniteHold": true,
+  "DisplayProgress": false,
+  "CancelOnOtherClick": false
+}

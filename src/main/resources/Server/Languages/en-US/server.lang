@@ -37,4 +37,5 @@ items.Vorelas12_FishingShell.description = An empty shell. Used to craft a simpl
 items.Vorelas12_RodPart_StarterBobber.name = Simple Float
 items.Vorelas12_RodPart_StarterBobber.description = Equip it in the float slot to catch river fish, perch, and carp.
 gofishing.reelTitle = Reel in the fish
-gofishing.reelHint = Hold right-click to lift the green zone. Release to lower it. Keep the fish marker inside until the gold gauge fills.
+gofishing.reelHint = Hold right-click to pull the fish left. Release to let it swim right.
+gofishing.reelReady = Get ready to reel

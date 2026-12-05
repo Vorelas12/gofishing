@@ -2,8 +2,6 @@ package io.github.vorelas12.gofishing;
 
 import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.ComponentAccessor;
-import com.hypixel.hytale.protocol.MouseButtonState;
-import com.hypixel.hytale.protocol.MouseButtonType;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.RemoveReason;
@@ -17,7 +15,6 @@ import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
 import com.hypixel.hytale.server.core.entity.entities.Player;
-import com.hypixel.hytale.server.core.entity.entities.player.CameraManager;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.RemovedPlayerFromWorldEvent;
 import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
@@ -66,6 +63,7 @@ public final class FishingPlugin extends JavaPlugin {
     @Override
     protected void setup() {
         getCodecRegistry(Interaction.CODEC).register("Vorelas12_Fish", RodInteraction.class, RodInteraction.CODEC);
+        getCodecRegistry(Interaction.CODEC).register("Vorelas12_ReelHold", ReelHoldInteraction.class, ReelHoldInteraction.CODEC);
         getCodecRegistry(Interaction.CODEC).register(
                 "Vorelas12_OpenFishingWorkshop", WorkshopInteraction.class, WorkshopInteraction.CODEC);
         getEventRegistry().register(PlayerDisconnectEvent.class, event -> {
@@ -183,9 +181,7 @@ public final class FishingPlugin extends JavaPlugin {
         long now = System.nanoTime();
         if (cast.reelHud != null) {
             var store = cast.entity.getStore();
-            var camera = store.getComponent(cast.entity, CameraManager.getComponentType());
-            boolean lifting = camera != null && camera.getMouseButtonState(MouseButtonType.Right) == MouseButtonState.Pressed;
-            var result = cast.reelHud.advance(now, lifting);
+            var result = cast.reelHud.advance(now, now - cast.pullUntil < 0);
             if (result == ReelChallenge.Outcome.ACTIVE) {
                 scheduleUpdate(player, cast, 50);
             } else if (casts.remove(uuid, cast)) {
@@ -223,6 +219,19 @@ public final class FishingPlugin extends JavaPlugin {
         double height = cast.biting ? -0.10 + 0.10 * wave : 0.035 * wave;
         transform.setPosition(new Vector3d(cast.landing).add(0, height, 0));
         scheduleUpdate(player, cast, 100);
+    }
+
+    void updateReelHold(InteractionContext context, boolean held) {
+        var entity = context.getEntity();
+        var player = context.getCommandBuffer().getComponent(entity, PlayerRef.getComponentType());
+        if (player == null) {
+            return;
+        }
+        var cast = casts.get(player.getUuid());
+        if (cast != null && cast.reelHud != null && cast.entity.equals(entity)) {
+            long now = System.nanoTime();
+            cast.pullUntil = held ? now + TimeUnit.MILLISECONDS.toNanos(250) : now;
+        }
     }
 
     private void reelIn(PlayerRef player, Cast cast, CommandBuffer<EntityStore> commands) {
@@ -382,6 +391,7 @@ public final class FishingPlugin extends JavaPlugin {
         private boolean biting;
         private String hookedItem;
         private ReelHud reelHud;
+        private long pullUntil = System.nanoTime();
 
         private Cast(World world, Ref<EntityStore> entity, Ref<EntityStore> bobber, Vector3i target,
                      Vector3d origin, Vector3d landing, RodSetup rod, int depth) {

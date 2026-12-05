@@ -9,7 +9,8 @@
   "Interactions": {
     "Secondary": {
       "Interactions": [
-        "Vorelas12_FishingRodUse"
+        "Vorelas12_FishingRodUse",
+        "Vorelas12_FishingReelHold"
       ],
       "RequireNewClick": true
     }
