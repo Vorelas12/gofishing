@@ -6,14 +6,16 @@ import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.BlockMaterial;
-import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.protocol.SoundCategory;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
+import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
+import com.hypixel.hytale.server.core.event.events.player.RemovedPlayerFromWorldEvent;
 import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.tracker.NetworkId;
@@ -22,6 +24,7 @@ import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import com.hypixel.hytale.server.core.plugin.PluginManager;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.world.SoundUtil;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection;
@@ -40,6 +43,8 @@ import java.util.concurrent.TimeUnit;
 
 public final class FishingPlugin extends JavaPlugin {
     static final String ROD_ID = "Tool_Vorelas12_FishingRod";
+    private static final String BITE_SOUND = "SFX_Vorelas12_Fishing_Bite";
+    private static final String CATCH_SOUND = "SFX_Vorelas12_Fishing_Catch";
     private static final String BOBBER_MODEL = "Vorelas12_FishingBobber";
     private static final long FLIGHT_NANOS = TimeUnit.MILLISECONDS.toNanos(400);
     private static final Set<String> WATER_IDS = Set.of("Water", "Water_Source", "Water_Finite");
@@ -60,6 +65,13 @@ public final class FishingPlugin extends JavaPlugin {
             Cast cast = casts.remove(event.getPlayerRef().getUuid());
             if (cast != null) {
                 cast.world.execute(() -> removeBobber(cast));
+            }
+        });
+        getEventRegistry().registerGlobal(RemovedPlayerFromWorldEvent.class, event -> {
+            var player = event.getHolder().getComponent(Player.getComponentType());
+            var ref = event.getHolder().getComponent(PlayerRef.getComponentType());
+            if (player != null && ref != null) {
+                CatchHud.clear(player, ref);
             }
         });
     }
@@ -98,14 +110,12 @@ public final class FishingPlugin extends JavaPlugin {
         }, eye.x, eye.y, eye.z, direction.x, direction.y, direction.z, CAST_RANGE);
         Vector3d landing = target == null ? null : waterSurface(world, target);
         if (landing == null || eye.distanceSquared(landing) > CAST_RANGE * CAST_RANGE) {
-            tell(player, "aimAtWater");
             return;
         }
 
         var model = ModelAsset.getAssetMap().getAsset(BOBBER_MODEL);
         if (model == null) {
             getLogger().atWarning().log("Missing model: %s", BOBBER_MODEL);
-            tell(player, "castError");
             return;
         }
 
@@ -121,7 +131,6 @@ public final class FishingPlugin extends JavaPlugin {
         if (previous != null) {
             previous.world.execute(() -> removeBobber(previous));
         }
-        tell(player, "cast");
         scheduleUpdate(player, cast, 50);
     }
 
@@ -137,9 +146,6 @@ public final class FishingPlugin extends JavaPlugin {
         if (!canRetrieve(player, cast) || !cast.bobber.isValid()) {
             if (casts.remove(uuid, cast)) {
                 removeBobber(cast);
-                if (cast.entity.equals(player.getReference())) {
-                    tell(player, "lostLine");
-                }
             }
             return;
         }
@@ -158,14 +164,13 @@ public final class FishingPlugin extends JavaPlugin {
         if (cast.biting && now - cast.expires >= 0) {
             if (casts.remove(uuid, cast)) {
                 removeBobber(cast);
-                tell(player, "escaped");
             }
             return;
         }
         if (!cast.biting && now - cast.biteAt >= 0) {
             cast.biting = true;
             cast.expires = now + TimeUnit.SECONDS.toNanos(BITE_WINDOW_SECONDS);
-            tell(player, "bite");
+            SoundUtil.playSoundEvent2dToPlayer(player, BITE_SOUND, SoundCategory.SFX);
         }
         double wave = Math.sin(elapsed / (cast.biting ? 85_000_000.0 : 210_000_000.0));
         double height = cast.biting ? -0.10 + 0.10 * wave : 0.035 * wave;
@@ -179,16 +184,8 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
         commands.tryRemoveEntity(cast.bobber, RemoveReason.REMOVE);
-        if (!cast.bobber.isValid() || !canRetrieve(player, cast)) {
-            tell(player, "lostLine");
-            return;
-        }
-        if (!cast.biting) {
-            tell(player, "tooEarly");
-            return;
-        }
-        if (System.nanoTime() - cast.expires >= 0) {
-            tell(player, "escaped");
+        if (!cast.biting || System.nanoTime() - cast.expires >= 0
+                || !cast.bobber.isValid() || !canRetrieve(player, cast)) {
             return;
         }
 
@@ -196,18 +193,21 @@ public final class FishingPlugin extends JavaPlugin {
         String fishId = rollFish();
         var fish = Item.getAssetMap().getAsset(fishId);
         if (inventory == null || !inventory.isEnabled() || fish == null) {
-            tell(player, "storageError");
+            getLogger().atWarning().log("Could not award %s: GridInventory or item asset unavailable", fishId);
             return;
         }
         try {
             inventory.grantItem(cast.entity, cast.entity.getStore(), player, fishId);
         } catch (IOException error) {
             getLogger().atWarning().withCause(error).log("Could not save catch for %s", uuid);
-            tell(player, "storageError");
             return;
         }
 
-        player.sendMessage(Message.translation("server.gofishing.caught").param("fish", fish.getTranslationMessage()));
+        SoundUtil.playSoundEvent2dToPlayer(player, CATCH_SOUND, SoundCategory.UI);
+        var entityPlayer = commands.getComponent(cast.entity, Player.getComponentType());
+        if (entityPlayer != null) {
+            CatchHud.show(entityPlayer, player, cast.world, fish);
+        }
     }
 
     private static String rollFish() {
@@ -279,10 +279,6 @@ public final class FishingPlugin extends JavaPlugin {
         }
         return Math.clamp((double) fluids.getFluidLevel(block.x, block.y, block.z)
                 / Math.max(1, fluid.getMaxFluidLevel()), 0.125, 1.0);
-    }
-
-    private static void tell(PlayerRef player, String key) {
-        player.sendMessage(Message.translation("server.gofishing." + key));
     }
 
     private static final class Cast {

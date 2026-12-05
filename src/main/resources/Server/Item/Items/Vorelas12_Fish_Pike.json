@@ -1,6 +1,7 @@
 {
   "TranslationProperties": {
-    "Name": "server.items.Vorelas12_Fish_Pike.name"
+    "Name": "server.items.Vorelas12_Fish_Pike.name",
+    "Description": "server.items.Vorelas12_Fish_Pike.description"
   },
   "Icon": "Icons/ItemsGenerated/GoFishing_Pike.png",
   "MaxStack": 1,

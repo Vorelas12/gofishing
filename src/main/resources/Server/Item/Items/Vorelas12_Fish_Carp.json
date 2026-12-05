@@ -1,6 +1,7 @@
 {
   "TranslationProperties": {
-    "Name": "server.items.Vorelas12_Fish_Carp.name"
+    "Name": "server.items.Vorelas12_Fish_Carp.name",
+    "Description": "server.items.Vorelas12_Fish_Carp.description"
   },
   "Icon": "Icons/ItemsGenerated/GoFishing_Carp.png",
   "MaxStack": 1,

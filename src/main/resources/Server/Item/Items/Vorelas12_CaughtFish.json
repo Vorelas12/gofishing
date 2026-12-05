@@ -1,7 +1,8 @@
 {
   "Parent": "Ingredient_Bar_Iron",
   "TranslationProperties": {
-    "Name": "server.items.Vorelas12_CaughtFish.name"
+    "Name": "server.items.Vorelas12_CaughtFish.name",
+    "Description": "server.items.Vorelas12_CaughtFish.description"
   },
   "Icon": "Icons/ItemsGenerated/GoFishing_Fish.png",
   "MaxStack": 1,

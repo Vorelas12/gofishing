@@ -1,0 +1,37 @@
+Group {
+  Anchor: (Full: 0);
+  HitTestVisible: false;
+
+  Group {
+    Anchor: (Right: 28, Width: 248, Top: 0, Bottom: 0);
+    LayoutMode: Center;
+    HitTestVisible: false;
+
+    Group {
+      Anchor: (Width: 248, Height: 76);
+      Background: #182332(0.94);
+      Padding: (Full: 10);
+      LayoutMode: Left;
+      HitTestVisible: false;
+
+      ItemIcon #CatchIcon {
+        Anchor: (Width: 52, Height: 52, Right: 10);
+        HitTestVisible: false;
+      }
+      Group {
+        Anchor: (Height: 55);
+        FlexWeight: 1;
+        LayoutMode: Top;
+
+        Label #CatchTitle {
+          Anchor: (Height: 19, Top: 3);
+          Style: (FontSize: 13, TextColor: #aac3ce);
+        }
+        Label #CatchName {
+          Anchor: (Height: 29, Top: 1);
+          Style: (FontSize: 17, RenderBold: true, TextColor: #eef7f9, Wrap: true);
+        }
+      }
+    }
+  }
+}
