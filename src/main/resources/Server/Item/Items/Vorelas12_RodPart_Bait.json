@@ -1,0 +1,9 @@
+{
+  "Parent": "Ingredient_Bar_Iron",
+  "TranslationProperties": {
+    "Name": "server.items.Vorelas12_RodPart_Bait.name",
+    "Description": "server.items.Vorelas12_RodPart_Bait.description"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_RodBait.png",
+  "MaxStack": 1
+}

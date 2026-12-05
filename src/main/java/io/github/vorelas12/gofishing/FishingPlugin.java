@@ -48,9 +48,6 @@ public final class FishingPlugin extends JavaPlugin {
     private static final String BOBBER_MODEL = "Vorelas12_FishingBobber";
     private static final long FLIGHT_NANOS = TimeUnit.MILLISECONDS.toNanos(400);
     private static final Set<String> WATER_IDS = Set.of("Water", "Water_Source", "Water_Finite");
-    private static final double CAST_RANGE = 12;
-    private static final double RETRIEVE_RANGE = 14;
-    private static final int BITE_WINDOW_SECONDS = 3;
 
     private final ConcurrentHashMap<UUID, Cast> casts = new ConcurrentHashMap<>();
 
@@ -101,15 +98,27 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
 
+        var inventory = PluginManager.get().getPlugin(GridInventoryPlugin.class);
+        if (inventory == null || !inventory.isEnabled()) {
+            return;
+        }
+        RodSetup rod;
+        try {
+            rod = RodSetup.from(inventory.getRodParts(entity, entity.getStore(), player));
+        } catch (IOException error) {
+            getLogger().atWarning().withCause(error).log("Could not read rod equipment for %s", uuid);
+            return;
+        }
+
         var look = TargetUtil.getLook(entity, commands);
         var eye = look.getPosition();
         var direction = look.getDirection();
         var target = TargetUtil.getTargetBlock(world, (blockId, fluidId) -> {
             var block = BlockType.getAssetMap().getAsset(blockId);
             return fluidId != Fluid.EMPTY_ID || (block != null && block.getMaterial() == BlockMaterial.Solid);
-        }, eye.x, eye.y, eye.z, direction.x, direction.y, direction.z, CAST_RANGE);
-        Vector3d landing = target == null ? null : waterSurface(world, target);
-        if (landing == null || eye.distanceSquared(landing) > CAST_RANGE * CAST_RANGE) {
+        }, eye.x, eye.y, eye.z, direction.x, direction.y, direction.z, rod.castRange());
+        Vector3d landing = target == null ? null : waterSurface(world, target, rod.castRange());
+        if (landing == null || eye.distanceSquared(landing) > rod.castRange() * rod.castRange()) {
             return;
         }
 
@@ -126,7 +135,7 @@ public final class FishingPlugin extends JavaPlugin {
         holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(origin, new Rotation3f()));
         holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(Model.createUnitScaleModel(model)));
         var bobber = commands.addEntity(holder, AddReason.SPAWN);
-        var cast = new Cast(world, entity, bobber, target, origin, landing);
+        var cast = new Cast(world, entity, bobber, target, origin, landing, rod);
         Cast previous = casts.put(uuid, cast);
         if (previous != null) {
             previous.world.execute(() -> removeBobber(previous));
@@ -169,7 +178,7 @@ public final class FishingPlugin extends JavaPlugin {
         }
         if (!cast.biting && now - cast.biteAt >= 0) {
             cast.biting = true;
-            cast.expires = now + TimeUnit.SECONDS.toNanos(BITE_WINDOW_SECONDS);
+            cast.expires = now + TimeUnit.SECONDS.toNanos(cast.rod.biteWindowSeconds());
             SoundUtil.playSoundEvent2dToPlayer(player, BITE_SOUND, SoundCategory.SFX);
         }
         double wave = Math.sin(elapsed / (cast.biting ? 85_000_000.0 : 210_000_000.0));
@@ -190,14 +199,14 @@ public final class FishingPlugin extends JavaPlugin {
         }
 
         var inventory = PluginManager.get().getPlugin(GridInventoryPlugin.class);
-        String fishId = rollFish();
+        String fishId = cast.rod.fishAtRoll(ThreadLocalRandom.current().nextInt(100));
         var fish = Item.getAssetMap().getAsset(fishId);
         if (inventory == null || !inventory.isEnabled() || fish == null) {
             getLogger().atWarning().log("Could not award %s: GridInventory or item asset unavailable", fishId);
             return;
         }
         try {
-            inventory.grantCatch(cast.entity, cast.entity.getStore(), player, fishId);
+            inventory.grantCatchWithPart(cast.entity, cast.entity.getStore(), player, fishId);
         } catch (IOException error) {
             getLogger().atWarning().withCause(error).log("Could not save catch for %s", uuid);
             return;
@@ -208,20 +217,6 @@ public final class FishingPlugin extends JavaPlugin {
         if (entityPlayer != null) {
             CatchHud.show(entityPlayer, player, cast.world, fish);
         }
-    }
-
-    private static String rollFish() {
-        int roll = ThreadLocalRandom.current().nextInt(100);
-        if (roll < 32) {
-            return "Vorelas12_CaughtFish";
-        }
-        if (roll < 58) {
-            return "Vorelas12_Fish_Perch";
-        }
-        if (roll < 76) {
-            return "Vorelas12_Fish_Carp";
-        }
-        return roll < 90 ? "Vorelas12_Fish_Pike" : "Vorelas12_Fish_Eel";
     }
 
     private static void removeBobber(Cast cast) {
@@ -237,16 +232,16 @@ public final class FishingPlugin extends JavaPlugin {
         var store = cast.entity.getStore();
         var transform = store.getComponent(cast.entity, TransformComponent.getComponentType());
         return transform != null
-                && transform.getPosition().distanceSquared(cast.landing) <= RETRIEVE_RANGE * RETRIEVE_RANGE
+                && transform.getPosition().distanceSquared(cast.landing) <= cast.rod.retrieveRange() * cast.rod.retrieveRange()
                 && waterHeight(cast.world, cast.target) > 0;
     }
 
-    private static Vector3d waterSurface(World world, Vector3i target) {
+    private static Vector3d waterSurface(World world, Vector3i target, int castRange) {
         double height = waterHeight(world, target);
         if (height <= 0) {
             return null;
         }
-        for (int step = 0; step < (int) CAST_RANGE; step++) {
+        for (int step = 0; step < castRange; step++) {
             double above = waterHeight(world, new Vector3i(target.x, target.y + 1, target.z));
             if (above <= 0) {
                 return new Vector3d(target.x + 0.5, target.y + height, target.z + 0.5);
@@ -289,19 +284,22 @@ public final class FishingPlugin extends JavaPlugin {
         private final Vector3d origin;
         private final Vector3d landing;
         private final long started = System.nanoTime();
-        private final long biteAt = started + FLIGHT_NANOS
-                + TimeUnit.MILLISECONDS.toNanos(ThreadLocalRandom.current().nextLong(2500, 5501));
+        private final RodSetup rod;
+        private final long biteAt;
         private long expires;
         private boolean biting;
 
         private Cast(World world, Ref<EntityStore> entity, Ref<EntityStore> bobber, Vector3i target,
-                     Vector3d origin, Vector3d landing) {
+                     Vector3d origin, Vector3d landing, RodSetup rod) {
             this.world = world;
             this.entity = entity;
             this.bobber = bobber;
             this.target = target;
             this.origin = origin;
             this.landing = landing;
+            this.rod = rod;
+            long baseDelay = ThreadLocalRandom.current().nextLong(2500, 5501);
+            this.biteAt = started + FLIGHT_NANOS + TimeUnit.MILLISECONDS.toNanos(rod.biteDelay(baseDelay));
         }
     }
 }

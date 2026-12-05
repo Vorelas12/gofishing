@@ -1,0 +1,9 @@
+{
+  "Parent": "Ingredient_Bar_Iron",
+  "TranslationProperties": {
+    "Name": "server.items.Vorelas12_RodPart_Bobber.name",
+    "Description": "server.items.Vorelas12_RodPart_Bobber.description"
+  },
+  "Icon": "Icons/ItemsGenerated/GoFishing_RodBobber.png",
+  "MaxStack": 1
+}
