@@ -4,7 +4,7 @@ GoFishing добавляет удочку и сохраняет улов в те
 
 ## Установка
 
-1. Скачайте [GoFishing 0.7.0](https://github.com/Vorelas12/gofishing/raw/refs/heads/main/downloads/gofishing-0.7.0%2Bhytale-0.7.7.jar) и [GridInventory 0.6.0 для Hytale 0.7.7](https://github.com/Vorelas12/fishinv/raw/refs/heads/gofishing-integration/downloads/grid-inventory-0.6.0%2Bhytale-0.7.7.jar). Для скачивания GridInventory войдите в GitHub под аккаунтом с доступом к репозиторию `fishinv`.
+1. Скачайте [GoFishing 0.7.1](https://github.com/Vorelas12/gofishing/raw/refs/heads/main/downloads/gofishing-0.7.1%2Bhytale-0.7.7.jar) и [GridInventory 0.6.0 для Hytale 0.7.7](https://github.com/Vorelas12/fishinv/raw/refs/heads/gofishing-integration/downloads/grid-inventory-0.6.0%2Bhytale-0.7.7.jar). Для скачивания GridInventory войдите в GitHub под аккаунтом с доступом к репозиторию `fishinv`.
 2. Закройте игру. Уберите прежние JAR GridInventory из `UserData/Mods` и папки `UserData/Saves/<название мира>/mods`, если они там есть. Папку данных инвентаря `Vorelas12_GridInventory` оставьте на месте.
 3. Установите оба новых JAR в `UserData/Mods` и включите их в настройках мира. На выделенном сервере используйте его папку `mods/`.
 4. В творческом режиме можно выдать удочку командой `/give Tool_Vorelas12_FishingRod`. Для команды нужны права на выдачу предметов.
@@ -15,7 +15,7 @@ GoFishing добавляет удочку и сохраняет улов в те
 
 1. В меню полевого крафта сделайте удочку из **2 палок и 1 бревна**, а рыболовный стол — из **4 брёвен и 3 камней**.
 2. Без поплавка на крючок попадаются **речные камешки и ракушки**. Они сразу складываются в тетрис-инвентарь.
-3. Поставьте рыболовный стол и нажмите клавишу взаимодействия. Для простого поплавка нужно **2 речных камешка и 1 ракушка** из тетрис-сетки. Готовый поплавок попадёт в эту же сетку.
+3. Поставьте рыболовный стол правой кнопкой мыши и нажмите клавишу взаимодействия. Для простого поплавка нужно **2 речных камешка и 1 ракушка** из тетрис-сетки. Готовый поплавок попадёт в эту же сетку.
 4. Откройте `/gridinventory`, выберите поплавок и нажмите на слот **«Поплавок»**. Теперь на него клюют речная рыба, окунь и карп.
 
 ## Рыбалка

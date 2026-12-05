@@ -51,5 +51,14 @@
         ]
       }
     }
+  },
+  "Interactions": {
+    "Secondary": {
+      "Interactions": [
+        {
+          "Type": "PlaceBlock"
+        }
+      ]
+    }
   }
 }
