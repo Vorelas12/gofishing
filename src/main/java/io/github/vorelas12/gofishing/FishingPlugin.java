@@ -6,6 +6,7 @@ import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.math.vector.Rotation3f;
+import com.hypixel.hytale.protocol.AnimationSlot;
 import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.protocol.SoundCategory;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
@@ -13,10 +14,12 @@ import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
 import com.hypixel.hytale.server.core.asset.type.item.config.Item;
 import com.hypixel.hytale.server.core.asset.type.model.config.Model;
 import com.hypixel.hytale.server.core.asset.type.model.config.ModelAsset;
+import com.hypixel.hytale.server.core.entity.AnimationUtils;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.RemovedPlayerFromWorldEvent;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.ModelComponent;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.tracker.NetworkId;
@@ -44,13 +47,16 @@ import java.util.concurrent.TimeUnit;
 
 public final class FishingPlugin extends JavaPlugin {
     static final String ROD_ID = "Tool_Vorelas12_FishingRod";
+    private static final String ROD_ANIMATIONS = "Vorelas12_FishingRod";
     private static final String BITE_SOUND = "SFX_Vorelas12_Fishing_Bite";
     private static final String SNAP_SOUND = "SFX_Vorelas12_Fishing_Snap";
     private static final String CATCH_SOUND = "SFX_Vorelas12_Fishing_Catch";
     private static final String HOOK_MODEL = "Vorelas12_FishingHook";
     private static final String BOBBER_MODEL = "Vorelas12_FishingBobber";
+    // Release on frame 13 of the cast animation at 60 frames per second.
+    private static final long CAST_RELEASE_MILLIS = 217;
     private static final long FLIGHT_NANOS = TimeUnit.MILLISECONDS.toNanos(400);
-    private static final long REEL_UPDATE_MILLIS = 16;
+    private static final long MOTION_UPDATE_MILLIS = 16;
     private static final int CAST_RANGE = 12;
     private static final int RETRIEVE_RANGE = 14;
     private static final Set<String> WATER_IDS = Set.of("Water", "Water_Source", "Water_Finite");
@@ -148,19 +154,14 @@ public final class FishingPlugin extends JavaPlugin {
         }
 
         var origin = new Vector3d(eye).fma(0.65, direction).add(-direction.z * 0.3, -0.3, direction.x * 0.3);
-        var holder = EntityStore.REGISTRY.newHolder();
-        holder.ensureComponent(EntityStore.REGISTRY.getNonSerializedComponentType());
-        holder.addComponent(NetworkId.getComponentType(), new NetworkId(commands.getExternalData().takeNextNetworkId()));
-        holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(origin, new Rotation3f()));
-        holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(Model.createUnitScaleModel(model)));
-        var bobber = commands.addEntity(holder, AddReason.SPAWN);
         int depth = hookDepth(world, target, rod);
-        var cast = new Cast(world, entity, bobber, target, origin, landing, rod, depth);
+        var cast = new Cast(world, entity, Model.createUnitScaleModel(model), target, origin, landing, rod, depth);
         Cast previous = casts.put(uuid, cast);
         if (previous != null) {
             previous.world.execute(() -> clearCast(previous));
         }
-        scheduleUpdate(player, cast, 50);
+        playRodAnimation(entity, "Cast", commands);
+        scheduleUpdate(player, cast, CAST_RELEASE_MILLIS);
     }
 
     private void scheduleUpdate(PlayerRef player, Cast cast, long milliseconds) {
@@ -172,7 +173,7 @@ public final class FishingPlugin extends JavaPlugin {
         if (casts.get(uuid) != cast) {
             return;
         }
-        if (!canRetrieve(player, cast) || !cast.bobber.isValid()) {
+        if (!canRetrieve(player, cast) || (cast.bobber != null && !cast.bobber.isValid())) {
             if (casts.remove(uuid, cast)) {
                 clearCast(cast);
             }
@@ -180,11 +181,18 @@ public final class FishingPlugin extends JavaPlugin {
         }
 
         long now = System.nanoTime();
+        if (cast.bobber == null) {
+            releaseBobber(cast, now);
+            scheduleUpdate(player, cast, MOTION_UPDATE_MILLIS);
+            return;
+        }
         if (cast.reelHud != null) {
             var store = cast.entity.getStore();
-            var result = cast.reelHud.advance(now, now - cast.pullUntil < 0);
+            boolean pulling = now - cast.pullUntil < 0;
+            var result = cast.reelHud.advance(now, pulling);
             if (result == ReelChallenge.Outcome.ACTIVE) {
-                scheduleUpdate(player, cast, REEL_UPDATE_MILLIS);
+                updateReelAnimation(cast, pulling && isHoldingRod(cast.entity, store), store);
+                scheduleUpdate(player, cast, MOTION_UPDATE_MILLIS);
             } else if (casts.remove(uuid, cast)) {
                 clearCast(cast);
                 if (result == ReelChallenge.Outcome.CAUGHT) {
@@ -195,13 +203,13 @@ public final class FishingPlugin extends JavaPlugin {
             }
             return;
         }
-        long elapsed = now - cast.started;
+        long elapsed = now - cast.releasedAt;
         var transform = cast.bobber.getStore().getComponent(cast.bobber, TransformComponent.getComponentType());
         if (elapsed < FLIGHT_NANOS) {
             double progress = (double) elapsed / FLIGHT_NANOS;
             transform.setPosition(new Vector3d(cast.origin).lerp(cast.landing, progress)
                     .add(0, 0.85 * Math.sin(Math.PI * progress), 0));
-            scheduleUpdate(player, cast, 50);
+            scheduleUpdate(player, cast, MOTION_UPDATE_MILLIS);
             return;
         }
 
@@ -214,12 +222,29 @@ public final class FishingPlugin extends JavaPlugin {
         if (!cast.biting && now - cast.biteAt >= 0) {
             cast.biting = true;
             cast.expires = now + TimeUnit.SECONDS.toNanos(3);
+            var store = cast.entity.getStore();
+            if (isHoldingRod(cast.entity, store)) {
+                playRodAnimation(cast.entity, "Bite", store);
+            }
             SoundUtil.playSoundEvent2dToPlayer(player, BITE_SOUND, SoundCategory.SFX);
         }
         double wave = Math.sin(elapsed / (cast.biting ? 85_000_000.0 : 210_000_000.0));
         double height = cast.biting ? -0.10 + 0.10 * wave : 0.035 * wave;
         transform.setPosition(new Vector3d(cast.landing).add(0, height, 0));
         scheduleUpdate(player, cast, 100);
+    }
+
+    private static void releaseBobber(Cast cast, long now) {
+        var store = cast.entity.getStore();
+        var holder = EntityStore.REGISTRY.newHolder();
+        holder.ensureComponent(EntityStore.REGISTRY.getNonSerializedComponentType());
+        holder.addComponent(NetworkId.getComponentType(), new NetworkId(store.getExternalData().takeNextNetworkId()));
+        holder.addComponent(TransformComponent.getComponentType(), new TransformComponent(cast.origin, new Rotation3f()));
+        holder.addComponent(ModelComponent.getComponentType(), new ModelComponent(cast.bobberModel));
+        cast.bobber = store.addEntity(holder, AddReason.SPAWN);
+        cast.releasedAt = now;
+        cast.biteAt = now + FLIGHT_NANOS + TimeUnit.MILLISECONDS.toNanos(
+                ThreadLocalRandom.current().nextLong(2500, 5501));
     }
 
     void updateReelHold(InteractionContext context, boolean held) {
@@ -237,6 +262,9 @@ public final class FishingPlugin extends JavaPlugin {
 
     private void reelIn(PlayerRef player, Cast cast, CommandBuffer<EntityStore> commands) {
         long now = System.nanoTime();
+        if (cast.bobber == null) {
+            return;
+        }
         if (!cast.bobber.isValid() || !canRetrieve(player, cast)) {
             finishReeling(player, cast, commands);
             return;
@@ -270,10 +298,11 @@ public final class FishingPlugin extends JavaPlugin {
         if (!casts.remove(player.getUuid(), cast)) {
             return false;
         }
-        if (cast.bobber.isValid()) {
+        if (cast.bobber != null && cast.bobber.isValid()) {
             commands.tryRemoveEntity(cast.bobber, RemoveReason.REMOVE);
         }
         if (cast.reelHud != null) {
+            updateReelAnimation(cast, false, commands);
             cast.reelHud.close();
         }
         return true;
@@ -301,6 +330,9 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
 
+        if (isHoldingRod(cast.entity, components)) {
+            playRodAnimation(cast.entity, "Catch", components);
+        }
         SoundUtil.playSoundEvent2dToPlayer(player, CATCH_SOUND, SoundCategory.UI);
         var entityPlayer = components.getComponent(cast.entity, Player.getComponentType());
         if (entityPlayer != null) {
@@ -311,12 +343,37 @@ public final class FishingPlugin extends JavaPlugin {
     private static void clearCast(Cast cast) {
         removeBobber(cast);
         if (cast.reelHud != null) {
+            if (cast.entity.isValid()) {
+                updateReelAnimation(cast, false, cast.entity.getStore());
+            }
             cast.reelHud.close();
         }
     }
 
+    private static boolean isHoldingRod(Ref<EntityStore> entity, ComponentAccessor<EntityStore> components) {
+        var held = InventoryComponent.getItemInHand(components, entity);
+        return held != null && ROD_ID.equals(held.getItemId());
+    }
+
+    private static void playRodAnimation(Ref<EntityStore> entity, String animation,
+                                         ComponentAccessor<EntityStore> components) {
+        AnimationUtils.playAnimation(entity, AnimationSlot.Action, ROD_ANIMATIONS, animation, true, components);
+    }
+
+    private static void updateReelAnimation(Cast cast, boolean reeling, ComponentAccessor<EntityStore> components) {
+        if (cast.reelAnimating == reeling) {
+            return;
+        }
+        cast.reelAnimating = reeling;
+        if (reeling) {
+            playRodAnimation(cast.entity, "Reel", components);
+        } else {
+            AnimationUtils.stopAnimation(cast.entity, AnimationSlot.Action, true, components);
+        }
+    }
+
     private static void removeBobber(Cast cast) {
-        if (cast.bobber.isValid()) {
+        if (cast.bobber != null && cast.bobber.isValid()) {
             cast.bobber.getStore().removeEntity(cast.bobber, RemoveReason.REMOVE);
         }
     }
@@ -380,32 +437,32 @@ public final class FishingPlugin extends JavaPlugin {
     private static final class Cast {
         private final World world;
         private final Ref<EntityStore> entity;
-        private final Ref<EntityStore> bobber;
+        private final Model bobberModel;
         private final Vector3i target;
         private final Vector3d origin;
         private final Vector3d landing;
-        private final long started = System.nanoTime();
         private final RodSetup rod;
         private final int depth;
-        private final long biteAt;
+        private Ref<EntityStore> bobber;
+        private long releasedAt;
+        private long biteAt;
         private long expires;
         private boolean biting;
         private String hookedItem;
         private ReelHud reelHud;
+        private boolean reelAnimating;
         private long pullUntil = System.nanoTime();
 
-        private Cast(World world, Ref<EntityStore> entity, Ref<EntityStore> bobber, Vector3i target,
+        private Cast(World world, Ref<EntityStore> entity, Model bobberModel, Vector3i target,
                      Vector3d origin, Vector3d landing, RodSetup rod, int depth) {
             this.world = world;
             this.entity = entity;
-            this.bobber = bobber;
+            this.bobberModel = bobberModel;
             this.target = target;
             this.origin = origin;
             this.landing = landing;
             this.rod = rod;
             this.depth = depth;
-            long baseDelay = ThreadLocalRandom.current().nextLong(2500, 5501);
-            this.biteAt = started + FLIGHT_NANOS + TimeUnit.MILLISECONDS.toNanos(baseDelay);
         }
     }
 }

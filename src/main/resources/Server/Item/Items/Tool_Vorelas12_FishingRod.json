@@ -6,6 +6,8 @@
   },
   "Icon": "Icons/ItemsGenerated/GoFishing_Rod.png",
   "MaxStack": 1,
+  "UsePlayerAnimations": true,
+  "PlayerAnimationsId": "Vorelas12_FishingRod",
   "Interactions": {
     "Secondary": {
       "Interactions": [
