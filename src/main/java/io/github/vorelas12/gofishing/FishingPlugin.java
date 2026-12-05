@@ -197,7 +197,7 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
         try {
-            inventory.grantItem(cast.entity, cast.entity.getStore(), player, fishId);
+            inventory.grantCatch(cast.entity, cast.entity.getStore(), player, fishId);
         } catch (IOException error) {
             getLogger().atWarning().withCause(error).log("Could not save catch for %s", uuid);
             return;
