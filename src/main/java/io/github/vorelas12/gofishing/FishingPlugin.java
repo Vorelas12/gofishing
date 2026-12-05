@@ -282,18 +282,15 @@ public final class FishingPlugin extends JavaPlugin {
             return;
         }
 
-        // The server can read the aim but not the animated pose of the held item.
-        var look = TargetUtil.getLook(cast.entity, store);
-        var aim = look.getDirection();
-        double yaw = Math.atan2(aim.x, aim.z);
-        double forward = Math.sin(yaw);
-        double depth = Math.cos(yaw);
+        var playerTransform = store.getComponent(cast.entity, TransformComponent.getComponentType());
+        double yaw = playerTransform.getRotation().yaw();
         double settle = Math.clamp((double) (now - cast.releasedAt) / FLIGHT_NANOS, 0, 1);
-        var tip = new Vector3d(look.getPosition()).add(
-                forward * (1.75 - 0.35 * settle) - depth * 0.35,
-                -0.22 + 1.05 * settle, depth * (1.75 - 0.35 * settle) + forward * 0.35);
+        // Approximate the tip of the held rod in the third-person rig, in model pixels.
+        var tipOffset = new Vector3d(12.5 / 64, (83 + 17 * settle) / 64, -(69 - 15 * settle) / 64)
+                .rotateY(yaw);
+        var tip = new Vector3d(playerTransform.getPosition()).add(tipOffset);
         var bobber = store.getComponent(cast.bobber, TransformComponent.getComponentType());
-        double tieHeight = (cast.rod.floatType() == RodSetup.FloatType.NONE ? 4.0 : 6.0) / 32;
+        double tieHeight = (cast.rod.floatType() == RodSetup.FloatType.NONE ? 4.0 : 6.0) / 64;
         var end = new Vector3d(bobber.getPosition()).add(0, tieHeight, 0);
         var delta = new Vector3d(end).sub(tip);
         float length = (float) delta.length();
